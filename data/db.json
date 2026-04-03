@@ -1,0 +1,36 @@
+{
+  "rawMaterials": [
+    { "id": "rm_1", "name": "Citric Acid", "unit": "Kg", "stock": 250, "rate": 45, "min_stock": 80 },
+    { "id": "rm_2", "name": "Sodium Benzoate", "unit": "Kg", "stock": 100, "rate": 85, "min_stock": 30 }
+  ],
+  "packingMaterials": [
+    { "id": "pm_1", "name": "HDPE Bottle 500ml", "unit": "Nos", "stock": 1200, "rate": 8 },
+    { "id": "pm_2", "name": "Label Standard", "unit": "Nos", "stock": 2000, "rate": 1.2 }
+  ],
+  "finishedGoods": [],
+  "products": [
+    { "id": "p_1", "name": "Cleaner Pro", "code": "CLP", "yieldPercent": 95 }
+  ],
+  "boms": [
+    {
+      "id": "bom_1",
+      "productId": "p_1",
+      "raw": [
+        { "materialId": "rm_1", "qty": 2.1, "rate": 45 },
+        { "materialId": "rm_2", "qty": 0.2, "rate": 85 }
+      ],
+      "packing": [
+        { "materialId": "pm_1", "qty": 2, "rate": 8 },
+        { "materialId": "pm_2", "qty": 2, "rate": 1.2 }
+      ],
+      "totalCost": 130.9,
+      "yieldPercent": 95
+    }
+  ],
+  "productionOrders": [],
+  "coas": [],
+  "dispatches": [],
+  "dispatchPlanner": [],
+  "purchaseOrders": [],
+  "inventoryLog": []
+}
