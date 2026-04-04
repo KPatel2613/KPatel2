@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clinic App | Patient Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.383.0/umd/lucide.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script defer src="firebase-client.js"></script>
+    <style>
+      :root { --lightest:#EEF6FF; --light-blue:#93C5FD; --mid-blue:#3B82F6; --dark-blue:#1E40AF; --darkest:#1E3A5F; --white:#FFFFFF; --accent:#0EA5E9; --success:#16A34A; --warning:#D97706; --danger:#DC2626; --shadow:rgba(30,58,95,0.12); }
+      * { box-sizing: border-box; }
+      body { margin:0; font-family:'DM Sans',sans-serif; background:var(--lightest); color:var(--darkest); }
+      h1,h2,h3 { font-family:'Playfair Display',serif; margin:0 0 .5rem; }
+      .container { width:min(1100px,92vw); margin:auto; }
+      .card { background:#fff; border-radius:16px; box-shadow:0 10px 24px var(--shadow); padding:1rem; }
+      .btn { border:0; border-radius:12px; padding:.7rem 1rem; font-weight:600; cursor:pointer; }
+      .btn-primary { background:var(--mid-blue); color:#fff; }
+      .btn-ghost { background:transparent; border:1px solid var(--mid-blue); color:var(--mid-blue); }
+      .topbar { position:sticky; top:0; z-index:50; background:rgba(255,255,255,.96); backdrop-filter: blur(6px); border-bottom:1px solid #dbe8ff; }
+      .topbar-inner { height:66px; display:flex; justify-content:space-between; align-items:center; }
+      .logo { display:flex; gap:.7rem; align-items:center; }
+      .logo-badge { width:42px; height:42px; border-radius:999px; background:var(--mid-blue); color:#fff; display:grid; place-items:center; }
+      .hero { min-height:55vh; background:linear-gradient(rgba(30,58,95,.65),rgba(30,58,95,.65)),url('https://images.unsplash.com/photo-1584982751601-97dcc096659c?q=80&w=1400&auto=format&fit=crop') center/cover; color:#fff; display:grid; place-items:center; text-align:center; padding:1rem; }
+      section { padding:1.25rem 0; }
+      .grid { display:grid; gap:1rem; }
+      .slot-grid { grid-template-columns: repeat(auto-fill,minmax(130px,1fr)); }
+      .slot { border:1px solid #c9dbff; border-radius:12px; padding:.6rem; background:#fff; cursor:pointer; }
+      .slot.selected { border-color:var(--mid-blue); background:#eff6ff; }
+      .slot.booked { opacity:.45; pointer-events:none; }
+      label { display:block; margin:.6rem 0 .25rem; font-size:.9rem; font-weight:600; }
+      input, select, textarea { width:100%; padding:.7rem; border:1px solid #c6d5ef; border-radius:10px; font:inherit; background:#fff; }
+      .wizard-steps { display:flex; gap:.5rem; flex-wrap:wrap; margin:.5rem 0 1rem; }
+      .wizard-step { border-radius:999px; padding:.35rem .75rem; border:1px solid #bfd5ff; font-size:.85rem; }
+      .wizard-step.active { background:var(--mid-blue); color:#fff; }
+      #loader { position:fixed; inset:0; background:var(--darkest); color:var(--light-blue); display:grid; place-items:center; z-index:100; transition:opacity .65s; }
+      #loader.hide { opacity:0; pointer-events:none; }
+      .pulse { width:58px; height:58px; border-radius:50%; border:2px solid var(--light-blue); animation:pulse 1.2s infinite; }
+      .ring { position:absolute; border:1px solid #80aef8; border-radius:50%; animation:sonar 2.5s infinite; }
+      @keyframes pulse { 0%,100% { transform:scale(1);} 50%{transform:scale(1.1);} }
+      @keyframes sonar { from { width:40px;height:40px;opacity:.7;} to { width:180px;height:180px;opacity:0;} }
+      .toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#0f172a; color:#fff; padding:.6rem .9rem; border-radius:10px; display:none; }
+      @media (min-width: 800px){ .two{grid-template-columns:1fr 1fr;} }
+    </style>
+  </head>
+  <body>
+    <div id="loader"><div style="position:relative;display:grid;gap:1rem;justify-items:center"><div class="ring" style="animation-delay:0s"></div><div class="ring" style="animation-delay:.4s"></div><div class="ring" style="animation-delay:.8s"></div><div class="ring" style="animation-delay:1.2s"></div><div class="pulse"></div><h2 id="clinicName">Dr. Sharma's Clinic</h2><div style="width:220px;height:7px;background:#234e80;border-radius:99px;overflow:hidden"><div id="bar" style="height:100%;width:0;background:var(--accent);"></div></div></div></div>
+    <header class="topbar"><div class="container topbar-inner"><div class="logo"><div class="logo-badge" data-lucide="stethoscope"></div><div><strong>Dr. Sharma's Clinic</strong><div style="font-size:.82rem">Dr. Rahul Sharma • General Physician</div></div></div><button id="loginBtn" class="btn btn-primary">Login</button></div></header>
+    <main>
+      <section class="hero"><div><h1>Book an Appointment</h1><p>Trusted, simple, and digital care from your clinic.</p><button class="btn btn-primary" onclick="document.getElementById('booking').scrollIntoView({behavior:'smooth'})">Book Now</button></div></section>
+      <section class="container"><div class="card"><h2>About Doctor</h2><p><strong>Dr. Rahul Sharma (MBBS, MD)</strong> • Registration: MCI-12345</p><p>Mon–Sat: 9am–1pm, 5pm–8pm | Fees: ₹500.00 / Follow-up ₹300.00</p></div></section>
+      <section id="booking" class="container">
+        <div class="card">
+          <h2>Book Appointment</h2>
+          <div class="wizard-steps"><span class="wizard-step active" id="s1">1 Slot</span><span class="wizard-step" id="s2">2 Details</span><span class="wizard-step" id="s3">3 Payment</span><span class="wizard-step" id="s4">4 Confirm</span></div>
+          <div id="step1"><label>Date</label><input id="apptDate" type="date" /><h3 style="margin-top:.8rem">Available Slots</h3><div id="slots" class="grid slot-grid"></div><button class="btn btn-primary" id="to2">Continue</button></div>
+          <form id="step2" style="display:none"><div class="grid two"><div><label>Full Name</label><input id="name" required/></div><div><label>Phone</label><input id="phone" required/></div></div><div class="grid two"><div><label>Email</label><input id="email" type="email"/></div><div><label>Gender</label><select id="gender"><option>Male</option><option>Female</option><option>Other</option></select></div></div><label>Symptoms</label><textarea id="symptoms"></textarea><label>Type</label><select id="apptType"><option value="regular">Regular</option><option value="followup">Follow-up</option></select><button class="btn btn-primary" type="submit">Continue to Payment</button></form>
+          <div id="step3" style="display:none"><h3>Payment</h3><p id="orderSummary"></p><label>Method</label><select id="payMethod"><option value="UPI">UPI</option><option value="Cash">Cash</option></select><div id="upiBox"><img id="qr" alt="UPI QR" style="max-width:240px;width:100%"/><label>Upload Receipt</label><input id="receipt" type="file" accept="image/*"/></div><button id="confirmBtn" class="btn btn-primary">Confirm Booking</button></div>
+          <div id="step4" style="display:none"><h3>Confirmed</h3><p id="confirmation"></p><div style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn btn-ghost" id="icsBtn">Add to Calendar</button><button class="btn btn-ghost" id="receiptPdfBtn">Download Receipt</button></div></div>
+        </div>
+      </section>
+      <section class="container"><div class="card"><h2>My Appointments</h2><div id="myAppointments">Login to view appointments.</div></div></section>
+      <section class="container"><div class="card"><h2>My Prescriptions</h2><div id="myPrescriptions">Login to view prescriptions.</div></div></section>
+    </main>
+    <div class="toast" id="toast"></div>
+    <script>
+      const state = { user: null, step: 1, selectedSlot: null, selectedDate: null, lastAppointment: null, receiptUrl: null };
+      const slotsEl = document.getElementById('slots');
+      const demoSlots = ['09:00','09:30','10:00','11:00','17:00','17:30','18:00'];
+      function setStep(n){ state.step=n; [1,2,3,4].forEach(i=>document.getElementById('s'+i).classList.toggle('active',i===n)); ['step1','step2','step3','step4'].forEach((id,idx)=>document.getElementById(id).style.display=idx===n-1?'block':'none'); }
+      function toast(msg){const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',3000);}      
+      function loadSlots(date){ slotsEl.innerHTML=''; demoSlots.forEach(s=>{ const d=document.createElement('button'); d.type='button'; d.className='slot'; d.innerHTML=`<strong>${s}</strong><div>Regular • ₹${fmt(500)}</div>`; d.onclick=()=>{document.querySelectorAll('.slot').forEach(x=>x.classList.remove('selected')); d.classList.add('selected'); state.selectedSlot=s; state.selectedDate=date;}; slotsEl.appendChild(d); }); }
+      function generateQr(amount){ const upi = 'doctor@upi'; const data = encodeURIComponent(`upi://pay?pa=${upi}&pn=Clinic&am=${fmt(amount)}&cu=INR`); document.getElementById('qr').src=`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${data}`; }
+      document.getElementById('apptDate').addEventListener('change',e=>loadSlots(e.target.value));
+      document.getElementById('to2').onclick=()=>{ if(!state.selectedSlot){toast('Please select a slot'); return;} setStep(2); };
+      document.getElementById('step2').onsubmit=(e)=>{ e.preventDefault(); setStep(3); const isFollowup=document.getElementById('apptType').value==='followup'; const fee=isFollowup?300:500; state.fee=fee; document.getElementById('orderSummary').textContent=`${state.selectedDate} at ${state.selectedSlot} • ₹${fmt(fee)}`; generateQr(fee); };
+      document.getElementById('payMethod').onchange=(e)=>{ document.getElementById('upiBox').style.display=e.target.value==='UPI'?'block':'none'; };
+      document.getElementById('confirmBtn').onclick=async()=>{ const id=generateId('APT'); state.lastAppointment={id,date:state.selectedDate,time:state.selectedSlot,fee:state.fee}; document.getElementById('confirmation').textContent=`Appointment ${id} confirmed for ${state.selectedDate} ${state.selectedSlot}.`; setStep(4); };
+      document.getElementById('icsBtn').onclick=()=>{ const dt=new Date(`${state.lastAppointment.date}T${state.lastAppointment.time}:00`); const end=new Date(dt.getTime()+30*60000); const pad=n=>String(n).padStart(2,'0'); const toUTC=d=>`${d.getUTCFullYear()}${pad(d.getUTCMonth()+1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`; const ics=`BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:${state.lastAppointment.id}\nDTSTAMP:${toUTC(new Date())}\nDTSTART:${toUTC(dt)}\nDTEND:${toUTC(end)}\nSUMMARY:Clinic Appointment\nEND:VEVENT\nEND:VCALENDAR`; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'})); a.download=`${state.lastAppointment.id}.ics`; a.click(); };
+      document.getElementById('receiptPdfBtn').onclick=()=>{ const { jsPDF } = window.jspdf; const doc=new jsPDF(); doc.setFillColor(30,64,175); doc.rect(0,0,210,28,'F'); doc.setTextColor(255,255,255); doc.text("Dr. Sharma's Clinic",14,12); doc.text('PAYMENT RECEIPT',14,36); doc.setTextColor(0,0,0); doc.text(`Appointment: ${state.lastAppointment.id}`,14,50); doc.text(`Fee: INR ${fmt(state.lastAppointment.fee)}`,14,58); doc.save(`Receipt-${state.lastAppointment.id}.pdf`); };
+
+      async function boot(){
+        const bar=document.getElementById('bar'); let p=0; const i=setInterval(()=>{p=Math.min(p+12,95); bar.style.width=p+'%';},300);
+        const hide=()=>{ clearInterval(i); bar.style.width='100%'; setTimeout(()=>document.getElementById('loader').classList.add('hide'),350); };
+        setTimeout(hide,4000);
+        if(window.lucide) lucide.createIcons();
+        if(!window.clinicDb){ hide(); return; }
+        try {
+          const { data: { session } } = await clinicDb.auth.getSession();
+          state.user=session?.user || null;
+          if(state.user){ document.getElementById('loginBtn').textContent='My Profile'; }
+          if(state.user){
+            clinicDb.channel('my-appointment').on('postgres_changes',{event:'UPDATE',schema:'public',table:'appointments',filter:`patient_id=eq.${state.user.id}`},payload=>{ toast(`Status updated: ${payload.new.status}`); }).subscribe();
+          }
+        } catch(err){ console.warn(err); }
+        hide();
+      }
+      boot();
+    </script>
+  </body>
+</html>

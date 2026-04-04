@@ -1,0 +1,11 @@
+runtime: python312
+handlers:
+  - url: /
+    static_files: index.html
+    upload: index.html
+  - url: /admin
+    static_files: admin.html
+    upload: admin.html
+  - url: /(.*)
+    static_files: \1
+    upload: (.*)

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clinic App | Doctor Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.383.0/umd/lucide.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script defer src="firebase-client.js"></script>
+    <style>
+      :root { --lightest:#EEF6FF; --light-blue:#93C5FD; --mid-blue:#3B82F6; --dark-blue:#1E40AF; --darkest:#1E3A5F; --white:#FFFFFF; --accent:#0EA5E9; --success:#16A34A; --warning:#D97706; --danger:#DC2626; --shadow:rgba(30,58,95,0.12); }
+      body{margin:0;font-family:'DM Sans',sans-serif;background:var(--lightest);color:var(--darkest)}
+      .container{width:min(1200px,94vw);margin:auto}.head{position:sticky;top:0;background:#fff;border-bottom:1px solid #dce9ff;z-index:9}
+      .h{height:66px;display:flex;justify-content:space-between;align-items:center}.grid{display:grid;gap:1rem}.cards{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));}
+      .card{background:#fff;padding:1rem;border-radius:14px;box-shadow:0 8px 20px var(--shadow)} .queue-row{display:grid;grid-template-columns:1fr auto auto;gap:.6rem;align-items:center;padding:.55rem 0;border-bottom:1px solid #edf3ff}
+      button,select,input,textarea{font:inherit}.btn{border:0;padding:.65rem .9rem;border-radius:10px;background:var(--mid-blue);color:#fff}
+      .panel{display:none}.panel.active{display:block}
+    </style>
+  </head>
+  <body>
+    <header class="head"><div class="container h"><strong>Doctor Dashboard</strong><div id="today"></div><button id="logout" class="btn">Logout</button></div></header>
+    <main class="container" style="padding:1rem 0 2rem">
+      <section class="grid cards">
+        <article class="card"><h3>Today's Appointments</h3><div id="countToday">0</div></article>
+        <article class="card"><h3>Pending Payments</h3><div id="countPending">0</div></article>
+        <article class="card"><h3>Total Patients</h3><div id="countPatients">0</div></article>
+        <article class="card"><h3>Revenue Today</h3><div id="revToday">₹0.00</div></article>
+      </section>
+      <section class="card" style="margin-top:1rem"><h2>Today's Queue</h2><div id="queue"></div></section>
+      <section class="card" style="margin-top:1rem">
+        <h2>Appointment Detail</h2>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.8rem"><button class="btn" data-tab="info">Patient Info</button><button class="btn" data-tab="rx">Write Prescription</button><button class="btn" data-tab="reports">Upload Reports</button><button class="btn" data-tab="payment">Payment</button></div>
+        <div id="info" class="panel active"><p id="patientInfo">Select an appointment from queue.</p></div>
+        <form id="rx" class="panel">
+          <div class="grid" style="grid-template-columns:repeat(3,1fr)"><input id="bp" placeholder="BP 120/80"><input id="pulse" placeholder="Pulse"><input id="temp" placeholder="Temp"></div>
+          <textarea id="diagnosis" placeholder="Diagnosis" style="margin-top:.6rem"></textarea>
+          <div id="medRows" style="margin:.7rem 0"></div>
+          <button type="button" class="btn" id="addMed">Add Medicine</button>
+          <button type="submit" class="btn" style="margin-left:.5rem">Save Prescription</button>
+        </form>
+        <div id="reports" class="panel"><input id="reportFile" type="file" accept=".jpg,.jpeg,.png,.pdf"><button class="btn" id="uploadReport">Upload</button></div>
+        <div id="payment" class="panel"><p>Verify UPI or mark cash as paid.</p><button class="btn" id="markPaid">Mark as Paid</button></div>
+      </section>
+    </main>
+    <script>
+      const state={selected:null};
+      const hardcodedDoctorEmail='doctor@clinic.com';
+      document.getElementById('today').textContent=new Date().toLocaleDateString();
+      function seedQueue(){
+        return [
+          {id:generateId('APT'), name:'Amit Patel', time:'09:30', type:'regular', payment_status:'pending', status:'booked'},
+          {id:generateId('APT'), name:'Rekha Nair', time:'10:00', type:'followup', payment_status:'paid', status:'confirmed'}
+        ];
+      }
+      const queue=seedQueue();
+      function renderQueue(){
+        const el=document.getElementById('queue'); el.innerHTML='';
+        queue.forEach((q,i)=>{
+          const row=document.createElement('div'); row.className='queue-row';
+          row.innerHTML=`<div><strong>${i+1}. ${q.name}</strong><div>${q.time} • ${q.type}</div></div><select><option>booked</option><option>confirmed</option><option>in-progress</option><option>completed</option><option>no-show</option></select><button class='btn'>Open</button>`;
+          const sel=row.querySelector('select'); sel.value=q.status; sel.onchange=()=>q.status=sel.value;
+          row.querySelector('button').onclick=()=>{ state.selected=q; document.getElementById('patientInfo').textContent=`${q.name} | ${q.id} | ${q.time}`; };
+          el.appendChild(row);
+        });
+        document.getElementById('countToday').textContent=queue.length;
+        document.getElementById('countPending').textContent=queue.filter(q=>q.payment_status!=='paid').length;
+        document.getElementById('revToday').textContent=`₹${fmt(queue.filter(q=>q.payment_status==='paid').length*500)}`;
+      }
+      function medRow(){ return `<div class='grid' style='grid-template-columns:2fr 1fr 1fr 1fr 32px;gap:.35rem;margin:.3rem 0'><input placeholder='Medicine'><input placeholder='Dose'><input placeholder='Frequency'><input placeholder='Duration'><button type='button' class='rm'>×</button></div>`; }
+      document.getElementById('addMed').onclick=()=>{ const w=document.createElement('div'); w.innerHTML=medRow(); w.querySelector('.rm').onclick=()=>w.remove(); document.getElementById('medRows').appendChild(w); };
+      document.getElementById('rx').onsubmit=(e)=>{ e.preventDefault(); if(!state.selected) return alert('Select appointment'); const rx=generateId('RX'); const {jsPDF}=window.jspdf; const doc=new jsPDF(); doc.text(`Prescription ${rx}`,14,20); doc.text(`Patient ${state.selected.name}`,14,30); doc.text(document.getElementById('diagnosis').value||'Diagnosis pending',14,40); doc.save(`Prescription-${rx}-${state.selected.name.replace(/\s+/g,'')}.pdf`); alert('Prescription saved (demo).'); };
+      document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active')); document.getElementById(b.dataset.tab).classList.add('active'); });
+      document.getElementById('markPaid').onclick=()=>{ if(!state.selected) return; state.selected.payment_status='paid'; renderQueue(); };
+      async function secureLoad(){
+        if(window.lucide) lucide.createIcons();
+        renderQueue();
+        if(!window.clinicDb) return;
+        const { data:{ session } } = await clinicDb.auth.getSession();
+        if(!session?.user) { window.location.href='index.html'; return; }
+        if(session.user.email !== hardcodedDoctorEmail){ window.location.href='index.html'; return; }
+        clinicDb.channel('today-queue').on('postgres_changes',{event:'INSERT',schema:'public',table:'appointments',filter:`appt_date=eq.${new Date().toISOString().slice(0,10)}`},()=>{ console.log('New queue item'); }).subscribe();
+      }
+      secureLoad();
+    </script>
+  </body>
+</html>
